@@ -1,56 +1,45 @@
-import Stripe from "stripe";
 import { z } from "zod";
 import { protectedProcedure, router } from "./_core/trpc";
 import { TRPCError } from "@trpc/server";
 import * as db from "./db";
 import * as emailService from "./email-service";
+import { fetchBookingForUser, getStripeClient } from "./utils";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder");
 const XAF_EXCHANGE_RATE = 655.957;
 
 export const stripeRouter = router({
   createCheckoutSession: protectedProcedure
-    .input(z.object({
-      bookingId: z.number(),
-      origin: z.string().url(),
-    }))
+    .input(
+      z.object({
+        bookingId: z.number(),
+        origin: z.string().url(),
+      })
+    )
     .mutation(async ({ ctx, input }) => {
-      // Get booking details
-      const booking = await db.getBookingById(input.bookingId);
-      if (!booking) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Booking not found' });
-      }
+      const booking = await fetchBookingForUser(input.bookingId, ctx.user);
 
-      // Verify booking belongs to user
-      if (booking.userId !== ctx.user.id) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-      }
-
-      // Get room details
       const room = await db.getRoomById(booking.roomId);
       if (!room) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Room not found' });
+        throw new TRPCError({ code: "NOT_FOUND", message: "Room not found" });
       }
 
       const origin = input.origin;
       const stripeImages = room.photos
         .filter(photo => /^https?:\/\//.test(photo) || photo.startsWith("/"))
-        .map(photo =>
-          photo.startsWith("/") ? `${origin}${photo}` : photo
-        )
+        .map(photo => (photo.startsWith("/") ? `${origin}${photo}` : photo))
         .slice(0, 1);
       const localizedAmount = Math.round(
         parseFloat(booking.totalPrice) * XAF_EXCHANGE_RATE
       );
 
       try {
-        // Create Stripe checkout session
+        const stripe = getStripeClient();
         const session = await stripe.checkout.sessions.create({
-          payment_method_types: ['card'],
+          payment_method_types: ["card"],
           line_items: [
             {
               price_data: {
-                currency: 'xaf',
+                currency: "xaf",
                 product_data: {
                   name: room.name,
                   description: `${booking.numberOfGuests} guests, Check-in: ${new Date(booking.checkInDate).toLocaleDateString()}, Check-out: ${new Date(booking.checkOutDate).toLocaleDateString()}`,
@@ -61,7 +50,7 @@ export const stripeRouter = router({
               quantity: 1,
             },
           ],
-          mode: 'payment',
+          mode: "payment",
           success_url: `${origin}/booking-success?booking_id=${booking.id}&session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${origin}/payment/${booking.id}`,
           customer_email: booking.guestEmail,
@@ -78,9 +67,9 @@ export const stripeRouter = router({
         return { url: session.url };
       } catch (error: any) {
         console.error("[Stripe] Error creating checkout session:", error);
-        throw new TRPCError({ 
-          code: 'INTERNAL_SERVER_ERROR', 
-          message: 'Failed to create checkout session' 
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to create checkout session",
         });
       }
     }),
@@ -92,14 +81,7 @@ export const stripeRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const booking = await db.getBookingById(input.bookingId);
-      if (!booking) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Booking not found" });
-      }
-
-      if (booking.userId !== ctx.user.id) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Access denied" });
-      }
+      const booking = await fetchBookingForUser(input.bookingId, ctx.user);
 
       const room = await db.getRoomById(booking.roomId);
       if (!room) {
@@ -156,14 +138,7 @@ export const stripeRouter = router({
   getPaymentByBooking: protectedProcedure
     .input(z.object({ bookingId: z.number() }))
     .query(async ({ ctx, input }) => {
-      const booking = await db.getBookingById(input.bookingId);
-      if (!booking) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Booking not found' });
-      }
-
-      if (ctx.user.role !== 'admin' && booking.userId !== ctx.user.id) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-      }
+      await fetchBookingForUser(input.bookingId, ctx.user);
 
       return await db.getPaymentByBookingId(input.bookingId);
     }),

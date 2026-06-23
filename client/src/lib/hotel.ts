@@ -1,3 +1,5 @@
+export const DEFAULT_ROOM_IMAGE = "/images/room-1.jpg";
+
 const EUR_TO_XAF = 655.957;
 
 const priceFormatter = new Intl.NumberFormat("fr-CM", {

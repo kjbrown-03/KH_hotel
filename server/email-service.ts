@@ -3,14 +3,36 @@ import { Booking } from "../drizzle/schema";
 import { format } from "date-fns";
 
 /**
- * Email service for sending booking notifications
- * Currently uses the owner notification system
+ * Email service for sending booking notifications.
+ * Currently uses the owner notification system.
  * In production, this would be replaced with a proper email service like SendGrid, AWS SES, etc.
  */
 
-export async function sendBookingConfirmationEmail(booking: Booking, roomName: string): Promise<boolean> {
-  const checkInDate = format(new Date(booking.checkInDate), "PPP");
-  const checkOutDate = format(new Date(booking.checkOutDate), "PPP");
+function formatBookingDates(booking: Booking) {
+  return {
+    checkIn: format(new Date(booking.checkInDate), "PPP"),
+    checkOut: format(new Date(booking.checkOutDate), "PPP"),
+  };
+}
+
+async function sendNotification(
+  title: string,
+  content: string,
+  errorLabel: string
+): Promise<boolean> {
+  try {
+    return await notifyOwner({ title, content });
+  } catch (error) {
+    console.error(`[Email] Failed to send ${errorLabel}:`, error);
+    return false;
+  }
+}
+
+export async function sendBookingConfirmationEmail(
+  booking: Booking,
+  roomName: string
+): Promise<boolean> {
+  const { checkIn, checkOut } = formatBookingDates(booking);
 
   const content = `
 **New Booking Confirmation**
@@ -22,8 +44,8 @@ Phone: ${booking.guestPhone || "N/A"}
 
 **Reservation Details:**
 - Room: ${roomName}
-- Check-in: ${checkInDate}
-- Check-out: ${checkOutDate}
+- Check-in: ${checkIn}
+- Check-out: ${checkOut}
 - Guests: ${booking.numberOfGuests}
 - Total: $${booking.totalPrice}
 
@@ -36,22 +58,19 @@ Payment Status: ${booking.paymentStatus}
 A confirmation email has been sent to the guest at ${booking.guestEmail}.
   `.trim();
 
-  try {
-    const success = await notifyOwner({
-      title: `✅ New Booking #${booking.id} - ${booking.guestName}`,
-      content,
-    });
-
-    return success;
-  } catch (error) {
-    console.error("[Email] Failed to send booking confirmation:", error);
-    return false;
-  }
+  return sendNotification(
+    `✅ New Booking #${booking.id} - ${booking.guestName}`,
+    content,
+    "booking confirmation"
+  );
 }
 
-export async function sendBookingModificationEmail(booking: Booking, roomName: string, changes: string): Promise<boolean> {
-  const checkInDate = format(new Date(booking.checkInDate), "PPP");
-  const checkOutDate = format(new Date(booking.checkOutDate), "PPP");
+export async function sendBookingModificationEmail(
+  booking: Booking,
+  roomName: string,
+  changes: string
+): Promise<boolean> {
+  const { checkIn, checkOut } = formatBookingDates(booking);
 
   const content = `
 **Booking Modified**
@@ -62,8 +81,8 @@ Email: ${booking.guestEmail}
 
 **Updated Reservation Details:**
 - Room: ${roomName}
-- Check-in: ${checkInDate}
-- Check-out: ${checkOutDate}
+- Check-in: ${checkIn}
+- Check-out: ${checkOut}
 - Guests: ${booking.numberOfGuests}
 - Total: $${booking.totalPrice}
 
@@ -74,22 +93,18 @@ ${changes}
 A modification confirmation has been sent to ${booking.guestEmail}.
   `.trim();
 
-  try {
-    const success = await notifyOwner({
-      title: `📝 Booking Modified #${booking.id}`,
-      content,
-    });
-
-    return success;
-  } catch (error) {
-    console.error("[Email] Failed to send modification email:", error);
-    return false;
-  }
+  return sendNotification(
+    `📝 Booking Modified #${booking.id}`,
+    content,
+    "modification email"
+  );
 }
 
-export async function sendBookingCancellationEmail(booking: Booking, roomName: string): Promise<boolean> {
-  const checkInDate = format(new Date(booking.checkInDate), "PPP");
-  const checkOutDate = format(new Date(booking.checkOutDate), "PPP");
+export async function sendBookingCancellationEmail(
+  booking: Booking,
+  roomName: string
+): Promise<boolean> {
+  const { checkIn, checkOut } = formatBookingDates(booking);
 
   const content = `
 **Booking Cancelled**
@@ -100,30 +115,26 @@ Email: ${booking.guestEmail}
 
 **Cancelled Reservation:**
 - Room: ${roomName}
-- Check-in: ${checkInDate}
-- Check-out: ${checkOutDate}
+- Check-in: ${checkIn}
+- Check-out: ${checkOut}
 - Total: $${booking.totalPrice}
 
 ---
 A cancellation confirmation has been sent to ${booking.guestEmail}.
   `.trim();
 
-  try {
-    const success = await notifyOwner({
-      title: `❌ Booking Cancelled #${booking.id}`,
-      content,
-    });
-
-    return success;
-  } catch (error) {
-    console.error("[Email] Failed to send cancellation email:", error);
-    return false;
-  }
+  return sendNotification(
+    `❌ Booking Cancelled #${booking.id}`,
+    content,
+    "cancellation email"
+  );
 }
 
-export async function sendPreArrivalReminderEmail(booking: Booking, roomName: string): Promise<boolean> {
-  const checkInDate = format(new Date(booking.checkInDate), "PPP");
-  const checkOutDate = format(new Date(booking.checkOutDate), "PPP");
+export async function sendPreArrivalReminderEmail(
+  booking: Booking,
+  roomName: string
+): Promise<boolean> {
+  const { checkIn, checkOut } = formatBookingDates(booking);
 
   const content = `
 **Pre-Arrival Reminder**
@@ -135,8 +146,8 @@ Your luxury stay at KH Hotel is approaching!
 **Booking Details:**
 - Booking ID: #${booking.id}
 - Room: ${roomName}
-- Check-in: ${checkInDate}
-- Check-out: ${checkOutDate}
+- Check-in: ${checkIn}
+- Check-out: ${checkOut}
 - Guests: ${booking.numberOfGuests}
 
 **Check-in Information:**
@@ -150,22 +161,19 @@ We look forward to welcoming you!
 Reminder sent to ${booking.guestEmail}.
   `.trim();
 
-  try {
-    const success = await notifyOwner({
-      title: `🔔 Pre-Arrival Reminder #${booking.id}`,
-      content,
-    });
-
-    return success;
-  } catch (error) {
-    console.error("[Email] Failed to send pre-arrival reminder:", error);
-    return false;
-  }
+  return sendNotification(
+    `🔔 Pre-Arrival Reminder #${booking.id}`,
+    content,
+    "pre-arrival reminder"
+  );
 }
 
-export async function sendPaymentConfirmationEmail(booking: Booking, roomName: string, amount: string): Promise<boolean> {
-  const checkInDate = format(new Date(booking.checkInDate), "PPP");
-  const checkOutDate = format(new Date(booking.checkOutDate), "PPP");
+export async function sendPaymentConfirmationEmail(
+  booking: Booking,
+  roomName: string,
+  amount: string
+): Promise<boolean> {
+  const { checkIn, checkOut } = formatBookingDates(booking);
 
   const content = `
 **Payment Confirmed**
@@ -178,8 +186,8 @@ Email: ${booking.guestEmail}
 - Amount Paid: $${amount}
 - Payment Status: Confirmed
 - Room: ${roomName}
-- Check-in: ${checkInDate}
-- Check-out: ${checkOutDate}
+- Check-in: ${checkIn}
+- Check-out: ${checkOut}
 
 Your reservation is now confirmed and your room is reserved.
 
@@ -187,15 +195,9 @@ Your reservation is now confirmed and your room is reserved.
 Payment confirmation sent to ${booking.guestEmail}.
   `.trim();
 
-  try {
-    const success = await notifyOwner({
-      title: `💳 Payment Confirmed #${booking.id}`,
-      content,
-    });
-
-    return success;
-  } catch (error) {
-    console.error("[Email] Failed to send payment confirmation:", error);
-    return false;
-  }
+  return sendNotification(
+    `💳 Payment Confirmed #${booking.id}`,
+    content,
+    "payment confirmation"
+  );
 }

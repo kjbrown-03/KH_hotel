@@ -9,11 +9,15 @@ import { stripeRouter } from "./stripe-procedures";
 import * as emailService from "./email-service";
 import bcrypt from "bcryptjs";
 import { sdk } from "./_core/sdk";
+import { fetchBookingForUser, setSessionCookie } from "./utils";
 
 // Admin-only procedure
 const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
-  if (ctx.user.role !== 'admin') {
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access required' });
+  if (ctx.user.role !== "admin") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Admin access required",
+    });
   }
   return next({ ctx });
 });
@@ -30,15 +34,20 @@ export const appRouter = router({
       } as const;
     }),
     signup: publicProcedure
-      .input(z.object({
-        email: z.string().email(),
-        password: z.string().min(8),
-        name: z.string().min(2),
-      }))
+      .input(
+        z.object({
+          email: z.string().email(),
+          password: z.string().min(8),
+          name: z.string().min(2),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         const existingUser = await db.getUserByEmail(input.email);
         if (existingUser) {
-          throw new TRPCError({ code: 'CONFLICT', message: 'User already exists' });
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "User already exists",
+          });
         }
 
         const hashedPassword = await bcrypt.hash(input.password, 10);
@@ -52,50 +61,50 @@ export const appRouter = router({
           email: input.email,
           password: hashedPassword,
           name: input.name,
-          loginMethod: 'email',
-          role: 'user', // Default role
+          loginMethod: "email",
+          role: "user", // Default role
         });
 
         const user = await db.getUserByEmail(input.email);
         if (!user) {
-          throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Failed to create user' });
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to create user",
+          });
         }
 
-        // Set session cookie
-        const token = await sdk.signSession({
-          openId: user.openId,
-          appId: process.env.VITE_APP_ID || "local-app",
-          name: user.name || user.email || user.openId,
-        });
-        const cookieOptions = getSessionCookieOptions(ctx.req);
-        ctx.res.cookie(COOKIE_NAME, token, cookieOptions);
+        await setSessionCookie(user, ctx.req, ctx.res);
 
         return user;
       }),
     login: publicProcedure
-      .input(z.object({
-        email: z.string().email(),
-        password: z.string(),
-      }))
+      .input(
+        z.object({
+          email: z.string().email(),
+          password: z.string(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         const user = await db.getUserByEmail(input.email);
         if (!user || !user.password) {
-          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid email or password' });
+          throw new TRPCError({
+            code: "UNAUTHORIZED",
+            message: "Invalid email or password",
+          });
         }
 
-        const validPassword = await bcrypt.compare(input.password, user.password);
+        const validPassword = await bcrypt.compare(
+          input.password,
+          user.password
+        );
         if (!validPassword) {
-          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid email or password' });
+          throw new TRPCError({
+            code: "UNAUTHORIZED",
+            message: "Invalid email or password",
+          });
         }
 
-        // Set session cookie
-        const token = await sdk.signSession({
-          openId: user.openId,
-          appId: process.env.VITE_APP_ID || "local-app",
-          name: user.name || user.email || user.openId,
-        });
-        const cookieOptions = getSessionCookieOptions(ctx.req);
-        ctx.res.cookie(COOKIE_NAME, token, cookieOptions);
+        await setSessionCookie(user, ctx.req, ctx.res);
 
         return user;
       }),
@@ -112,51 +121,65 @@ export const appRouter = router({
       .query(async ({ input }) => {
         const room = await db.getRoomById(input.id);
         if (!room) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Room not found' });
+          throw new TRPCError({ code: "NOT_FOUND", message: "Room not found" });
         }
         return room;
       }),
 
     checkAvailability: publicProcedure
-      .input(z.object({
-        checkIn: z.date(),
-        checkOut: z.date(),
-        roomType: z.enum(["deluxe", "suite", "presidential", "penthouse"]).optional(),
-      }))
+      .input(
+        z.object({
+          checkIn: z.date(),
+          checkOut: z.date(),
+          roomType: z
+            .enum(["deluxe", "suite", "presidential", "penthouse"])
+            .optional(),
+        })
+      )
       .query(async ({ input }) => {
-        return await db.getAvailableRooms(input.checkIn, input.checkOut, input.roomType);
+        return await db.getAvailableRooms(
+          input.checkIn,
+          input.checkOut,
+          input.roomType
+        );
       }),
 
     create: adminProcedure
-      .input(z.object({
-        name: z.string(),
-        description: z.string(),
-        roomType: z.enum(["deluxe", "suite", "presidential", "penthouse"]),
-        pricePerNight: z.string(),
-        maxGuests: z.number(),
-        bedType: z.string(),
-        size: z.number(),
-        photos: z.array(z.string()),
-        amenities: z.array(z.string()),
-      }))
+      .input(
+        z.object({
+          name: z.string(),
+          description: z.string(),
+          roomType: z.enum(["deluxe", "suite", "presidential", "penthouse"]),
+          pricePerNight: z.string(),
+          maxGuests: z.number(),
+          bedType: z.string(),
+          size: z.number(),
+          photos: z.array(z.string()),
+          amenities: z.array(z.string()),
+        })
+      )
       .mutation(async ({ input }) => {
         return await db.createRoom(input);
       }),
 
     update: adminProcedure
-      .input(z.object({
-        id: z.number(),
-        name: z.string().optional(),
-        description: z.string().optional(),
-        roomType: z.enum(["deluxe", "suite", "presidential", "penthouse"]).optional(),
-        pricePerNight: z.string().optional(),
-        maxGuests: z.number().optional(),
-        bedType: z.string().optional(),
-        size: z.number().optional(),
-        photos: z.array(z.string()).optional(),
-        amenities: z.array(z.string()).optional(),
-        isAvailable: z.boolean().optional(),
-      }))
+      .input(
+        z.object({
+          id: z.number(),
+          name: z.string().optional(),
+          description: z.string().optional(),
+          roomType: z
+            .enum(["deluxe", "suite", "presidential", "penthouse"])
+            .optional(),
+          pricePerNight: z.string().optional(),
+          maxGuests: z.number().optional(),
+          bedType: z.string().optional(),
+          size: z.number().optional(),
+          photos: z.array(z.string()).optional(),
+          amenities: z.array(z.string()).optional(),
+          isAvailable: z.boolean().optional(),
+        })
+      )
       .mutation(async ({ input }) => {
         const { id, ...updates } = input;
         return await db.updateRoom(id, updates);
@@ -172,24 +195,34 @@ export const appRouter = router({
   // ============ BOOKING ROUTES ============
   bookings: router({
     create: protectedProcedure
-      .input(z.object({
-        roomId: z.number(),
-        checkInDate: z.date(),
-        checkOutDate: z.date(),
-        numberOfGuests: z.number(),
-        totalPrice: z.string(),
-        guestName: z.string(),
-        guestEmail: z.string(),
-        guestPhone: z.string().optional(),
-        specialRequests: z.string().optional(),
-      }))
+      .input(
+        z.object({
+          roomId: z.number(),
+          checkInDate: z.date(),
+          checkOutDate: z.date(),
+          numberOfGuests: z.number(),
+          totalPrice: z.string(),
+          guestName: z.string(),
+          guestEmail: z.string(),
+          guestPhone: z.string().optional(),
+          specialRequests: z.string().optional(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // Check room availability before creating booking
-        const availableRooms = await db.getAvailableRooms(input.checkInDate, input.checkOutDate);
-        const isRoomAvailable = availableRooms.some(room => room.id === input.roomId);
+        const availableRooms = await db.getAvailableRooms(
+          input.checkInDate,
+          input.checkOutDate
+        );
+        const isRoomAvailable = availableRooms.some(
+          room => room.id === input.roomId
+        );
 
         if (!isRoomAvailable) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Room not available for selected dates' });
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Room not available for selected dates",
+          });
         }
 
         const booking = await db.createBooking({
@@ -211,17 +244,7 @@ export const appRouter = router({
     getById: protectedProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ ctx, input }) => {
-        const booking = await db.getBookingById(input.id);
-        if (!booking) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Booking not found' });
-        }
-
-        // Users can only view their own bookings, admins can view all
-        if (ctx.user.role !== 'admin' && booking.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-        }
-
-        return booking;
+        return await fetchBookingForUser(input.id, ctx.user);
       }),
 
     myBookings: protectedProcedure.query(async ({ ctx }) => {
@@ -233,27 +256,24 @@ export const appRouter = router({
     }),
 
     update: protectedProcedure
-      .input(z.object({
-        id: z.number(),
-        checkInDate: z.date().optional(),
-        checkOutDate: z.date().optional(),
-        numberOfGuests: z.number().optional(),
-        specialRequests: z.string().optional(),
-      }))
+      .input(
+        z.object({
+          id: z.number(),
+          checkInDate: z.date().optional(),
+          checkOutDate: z.date().optional(),
+          numberOfGuests: z.number().optional(),
+          specialRequests: z.string().optional(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
-        const booking = await db.getBookingById(input.id);
-        if (!booking) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Booking not found' });
-        }
-
-        // Users can only update their own bookings, admins can update all
-        if (ctx.user.role !== 'admin' && booking.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-        }
+        const booking = await fetchBookingForUser(input.id, ctx.user);
 
         // Don't allow updates to cancelled or completed bookings
-        if (booking.status === 'cancelled' || booking.status === 'completed') {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Cannot update cancelled or completed booking' });
+        if (booking.status === "cancelled" || booking.status === "completed") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Cannot update cancelled or completed booking",
+          });
         }
 
         const { id, ...updates } = input;
@@ -263,8 +283,14 @@ export const appRouter = router({
         if (updatedBooking) {
           const room = await db.getRoomById(updatedBooking.roomId);
           if (room) {
-            const changes = Object.keys(updates).map(key => `${key}: ${updates[key as keyof typeof updates]}`).join(", ");
-            await emailService.sendBookingModificationEmail(updatedBooking, room.name, changes);
+            const changes = Object.keys(updates)
+              .map(key => `${key}: ${updates[key as keyof typeof updates]}`)
+              .join(", ");
+            await emailService.sendBookingModificationEmail(
+              updatedBooking,
+              room.name,
+              changes
+            );
           }
         }
 
@@ -274,15 +300,7 @@ export const appRouter = router({
     cancel: protectedProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ ctx, input }) => {
-        const booking = await db.getBookingById(input.id);
-        if (!booking) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Booking not found' });
-        }
-
-        // Users can only cancel their own bookings, admins can cancel all
-        if (ctx.user.role !== 'admin' && booking.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-        }
+        await fetchBookingForUser(input.id, ctx.user);
 
         const cancelledBooking = await db.cancelBooking(input.id);
 
@@ -290,7 +308,10 @@ export const appRouter = router({
         if (cancelledBooking) {
           const room = await db.getRoomById(cancelledBooking.roomId);
           if (room) {
-            await emailService.sendBookingCancellationEmail(cancelledBooking, room.name);
+            await emailService.sendBookingCancellationEmail(
+              cancelledBooking,
+              room.name
+            );
           }
         }
 
@@ -298,10 +319,12 @@ export const appRouter = router({
       }),
 
     updateStatus: adminProcedure
-      .input(z.object({
-        id: z.number(),
-        status: z.enum(["pending", "confirmed", "cancelled", "completed"]),
-      }))
+      .input(
+        z.object({
+          id: z.number(),
+          status: z.enum(["pending", "confirmed", "cancelled", "completed"]),
+        })
+      )
       .mutation(async ({ input }) => {
         return await db.updateBooking(input.id, { status: input.status });
       }),
@@ -313,18 +336,16 @@ export const appRouter = router({
   // ============ PAYMENT ROUTES ============
   payments: router({
     create: protectedProcedure
-      .input(z.object({
-        bookingId: z.number(),
-        amount: z.string(),
-        currency: z.string().default("USD"),
-        paymentMethod: z.string().optional(),
-      }))
+      .input(
+        z.object({
+          bookingId: z.number(),
+          amount: z.string(),
+          currency: z.string().default("USD"),
+          paymentMethod: z.string().optional(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
-        // Verify booking belongs to user
-        const booking = await db.getBookingById(input.bookingId);
-        if (!booking || booking.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-        }
+        await fetchBookingForUser(input.bookingId, ctx.user);
 
         return await db.createPayment({
           ...input,
@@ -336,34 +357,29 @@ export const appRouter = router({
     getByBookingId: protectedProcedure
       .input(z.object({ bookingId: z.number() }))
       .query(async ({ ctx, input }) => {
-        const booking = await db.getBookingById(input.bookingId);
-        if (!booking) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Booking not found' });
-        }
-
-        // Users can only view payments for their own bookings
-        if (ctx.user.role !== 'admin' && booking.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-        }
+        await fetchBookingForUser(input.bookingId, ctx.user);
 
         return await db.getPaymentByBookingId(input.bookingId);
       }),
 
     updateStatus: protectedProcedure
-      .input(z.object({
-        paymentId: z.number(),
-        status: z.enum(["pending", "succeeded", "failed", "refunded"]),
-        stripePaymentIntentId: z.string().optional(),
-      }))
+      .input(
+        z.object({
+          paymentId: z.number(),
+          status: z.enum(["pending", "succeeded", "failed", "refunded"]),
+          stripePaymentIntentId: z.string().optional(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         const payment = await db.getPaymentById(input.paymentId);
         if (!payment) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Payment not found' });
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Payment not found",
+          });
         }
-
-        // Verify user owns this payment
-        if (ctx.user.role !== 'admin' && payment.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
+        if (ctx.user.role !== "admin" && payment.userId !== ctx.user.id) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Access denied" });
         }
 
         const { paymentId, ...updates } = input;
