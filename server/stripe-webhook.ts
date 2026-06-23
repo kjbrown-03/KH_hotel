@@ -3,7 +3,17 @@ import Stripe from "stripe";
 import * as db from "./db";
 import * as emailService from "./email-service";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "");
+let _stripe: Stripe | null = null;
+function getStripe(): Stripe {
+  if (!_stripe) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) {
+      throw new Error("STRIPE_SECRET_KEY is not configured");
+    }
+    _stripe = new Stripe(key);
+  }
+  return _stripe;
+}
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const sig = req.headers["stripe-signature"];
@@ -16,14 +26,14 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   let event: Stripe.Event;
 
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       req.body,
       sig,
       process.env.STRIPE_WEBHOOK_SECRET || ""
     );
   } catch (err: any) {
     console.error("[Webhook] Signature verification failed:", err.message);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+    return res.status(400).send("Webhook signature verification failed");
   }
 
   // Handle test events
@@ -109,6 +119,6 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     res.json({ received: true });
   } catch (error: any) {
     console.error("[Webhook] Error processing event:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "Internal webhook processing error" });
   }
 }
