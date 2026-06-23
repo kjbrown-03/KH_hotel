@@ -1,34 +1,41 @@
 import { useParams, Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { 
-  CheckCircle, 
-  Home, 
-  Calendar, 
-  Users, 
-  DollarSign, 
-  MapPin, 
-  Phone, 
+import {
+  CheckCircle,
+  Home,
+  Calendar,
+  Users,
+  DollarSign,
+  MapPin,
+  Phone,
   Mail,
   Clock,
   CreditCard,
   Download,
   Share2,
-  Sparkles
+  Sparkles,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format, differenceInDays } from "date-fns";
 import { toast } from "sonner";
-import { formatPriceXaf, hotelContact } from "@/lib/hotel";
+import { formatPriceXaf, hotelContact, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
 
 export default function ReservationConfirmation() {
   const params = useParams<{ id: string }>();
   const bookingId = parseInt(params.id || "0");
 
-  const { data: booking, isLoading: bookingLoading } = trpc.bookings.getById.useQuery({ id: bookingId });
+  const { data: booking, isLoading: bookingLoading } =
+    trpc.bookings.getById.useQuery({ id: bookingId });
   const { data: room, isLoading: roomLoading } = trpc.rooms.getById.useQuery(
     { id: booking?.roomId || 0 },
     { enabled: !!booking }
@@ -87,7 +94,9 @@ export default function ReservationConfirmation() {
   const checkInDate = new Date(booking.checkInDate);
   const checkOutDate = new Date(booking.checkOutDate);
   const numberOfNights = differenceInDays(checkOutDate, checkInDate);
-  const pricePerNight = (parseFloat(booking.totalPrice) / numberOfNights).toFixed(2);
+  const pricePerNight = (
+    parseFloat(booking.totalPrice) / numberOfNights
+  ).toFixed(2);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -109,12 +118,16 @@ export default function ReservationConfirmation() {
         <div className="container py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-4xl font-bold gold-shimmer">Reservation Confirmed</h1>
-              <p className="text-muted-foreground mt-2">Booking #{booking.id}</p>
+              <h1 className="text-4xl font-bold gold-shimmer">
+                Reservation Confirmed
+              </h1>
+              <p className="text-muted-foreground mt-2">
+                Booking #{booking.id}
+              </p>
             </div>
             <div className="flex gap-2">
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 size="sm"
                 onClick={handlePrint}
                 className="border-primary text-primary hover:bg-primary hover:text-primary-foreground"
@@ -122,8 +135,8 @@ export default function ReservationConfirmation() {
                 <Download className="w-4 h-4 mr-2" />
                 Print
               </Button>
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 size="sm"
                 onClick={handleShare}
                 className="border-primary text-primary hover:bg-primary hover:text-primary-foreground"
@@ -146,9 +159,12 @@ export default function ReservationConfirmation() {
                 <div className="flex items-center gap-4 p-6 bg-gradient-to-r from-primary/10 to-transparent rounded-lg border border-primary/20">
                   <CheckCircle className="w-12 h-12 text-primary flex-shrink-0" />
                   <div>
-                    <h3 className="text-2xl font-bold text-primary mb-1">Your reservation is confirmed</h3>
+                    <h3 className="text-2xl font-bold text-primary mb-1">
+                      Your reservation is confirmed
+                    </h3>
                     <p className="text-muted-foreground">
-                      A confirmation email has been sent to <span className="font-medium">{booking.guestEmail}</span>
+                      A confirmation email has been sent to{" "}
+                      <span className="font-medium">{booking.guestEmail}</span>
                     </p>
                   </div>
                 </div>
@@ -158,24 +174,28 @@ export default function ReservationConfirmation() {
             {/* Room Details */}
             <Card className="bg-card border-border overflow-hidden">
               <div className="relative h-64">
-                <img 
-                  src={room.photos[0] || "/images/room-1.jpg"} 
+                <img
+                  src={room.photos[0] || DEFAULT_ROOM_IMAGE}
                   alt={room.name}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
                 <div className="absolute bottom-6 left-6 right-6">
-                  <h2 className="text-3xl font-bold text-primary mb-2">{room.name}</h2>
+                  <h2 className="text-3xl font-bold text-primary mb-2">
+                    {room.name}
+                  </h2>
                   <p className="text-muted-foreground">{room.description}</p>
                 </div>
               </div>
-              
+
               <CardContent className="pt-6 space-y-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="flex items-center gap-2">
                     <Users className="w-5 h-5 text-primary" />
                     <div>
-                      <p className="text-xs text-muted-foreground">Max Guests</p>
+                      <p className="text-xs text-muted-foreground">
+                        Max Guests
+                      </p>
                       <p className="font-bold">{room.maxGuests}</p>
                     </div>
                   </div>
@@ -209,7 +229,11 @@ export default function ReservationConfirmation() {
                       <h4 className="font-bold mb-3">Amenities</h4>
                       <div className="flex flex-wrap gap-2">
                         {room.amenities.map((amenity, idx) => (
-                          <Badge key={idx} variant="secondary" className="bg-secondary text-secondary-foreground">
+                          <Badge
+                            key={idx}
+                            variant="secondary"
+                            className="bg-secondary text-secondary-foreground"
+                          >
                             {amenity}
                           </Badge>
                         ))}
@@ -257,16 +281,19 @@ export default function ReservationConfirmation() {
                       {format(checkOutDate, "MMMM d, yyyy")}
                     </p>
                     <p className="text-sm text-muted-foreground mt-2">
-                      Check-out time: <span className="font-bold">11:00 AM</span>
+                      Check-out time:{" "}
+                      <span className="font-bold">11:00 AM</span>
                     </p>
                   </div>
                 </div>
 
                 {/* Duration */}
                 <div className="p-4 bg-primary/10 rounded-lg border border-primary/20">
-                  <p className="text-muted-foreground text-sm mb-1">Total Stay</p>
+                  <p className="text-muted-foreground text-sm mb-1">
+                    Total Stay
+                  </p>
                   <p className="text-2xl font-bold text-primary">
-                    {numberOfNights} {numberOfNights === 1 ? 'Night' : 'Nights'}
+                    {numberOfNights} {numberOfNights === 1 ? "Night" : "Nights"}
                   </p>
                 </div>
 
@@ -278,14 +305,18 @@ export default function ReservationConfirmation() {
                     <div className="flex items-center gap-3">
                       <Users className="w-5 h-5 text-primary" />
                       <div>
-                        <p className="text-xs text-muted-foreground">Guest Name</p>
+                        <p className="text-xs text-muted-foreground">
+                          Guest Name
+                        </p>
                         <p className="font-bold">{booking.guestName}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <Users className="w-5 h-5 text-primary" />
                       <div>
-                        <p className="text-xs text-muted-foreground">Number of Guests</p>
+                        <p className="text-xs text-muted-foreground">
+                          Number of Guests
+                        </p>
                         <p className="font-bold">{booking.numberOfGuests}</p>
                       </div>
                     </div>
@@ -293,14 +324,18 @@ export default function ReservationConfirmation() {
                       <Mail className="w-5 h-5 text-primary" />
                       <div>
                         <p className="text-xs text-muted-foreground">Email</p>
-                        <p className="font-bold text-sm break-all">{booking.guestEmail}</p>
+                        <p className="font-bold text-sm break-all">
+                          {booking.guestEmail}
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <Phone className="w-5 h-5 text-primary" />
                       <div>
                         <p className="text-xs text-muted-foreground">Phone</p>
-                        <p className="font-bold">{booking.guestPhone || "Not provided"}</p>
+                        <p className="font-bold">
+                          {booking.guestPhone || "Not provided"}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -337,7 +372,9 @@ export default function ReservationConfirmation() {
                     <div>
                       <h5 className="font-bold mb-1">Arrive at the Hotel</h5>
                       <p className="text-muted-foreground text-sm">
-                        Please arrive between 3:00 PM and 11:00 PM on your check-in date. Our concierge will be ready to welcome you.
+                        Please arrive between 3:00 PM and 11:00 PM on your
+                        check-in date. Our concierge will be ready to welcome
+                        you.
                       </p>
                     </div>
                   </div>
@@ -349,9 +386,12 @@ export default function ReservationConfirmation() {
                       </div>
                     </div>
                     <div>
-                      <h5 className="font-bold mb-1">Present Your Confirmation</h5>
+                      <h5 className="font-bold mb-1">
+                        Present Your Confirmation
+                      </h5>
                       <p className="text-muted-foreground text-sm">
-                        Show this confirmation email or booking number at the front desk. We have your reservation ready.
+                        Show this confirmation email or booking number at the
+                        front desk. We have your reservation ready.
                       </p>
                     </div>
                   </div>
@@ -365,7 +405,8 @@ export default function ReservationConfirmation() {
                     <div>
                       <h5 className="font-bold mb-1">Complete Check-in</h5>
                       <p className="text-muted-foreground text-sm">
-                        Our staff will assist with check-in formalities and provide your room key. Enjoy your stay!
+                        Our staff will assist with check-in formalities and
+                        provide your room key. Enjoy your stay!
                       </p>
                     </div>
                   </div>
@@ -384,11 +425,17 @@ export default function ReservationConfirmation() {
               <CardContent className="space-y-4">
                 <div className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Price per night</span>
-                    <span className="font-bold">{formatPriceXaf(pricePerNight)}</span>
+                    <span className="text-muted-foreground">
+                      Price per night
+                    </span>
+                    <span className="font-bold">
+                      {formatPriceXaf(pricePerNight)}
+                    </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Number of nights</span>
+                    <span className="text-muted-foreground">
+                      Number of nights
+                    </span>
                     <span className="font-bold">{numberOfNights}</span>
                   </div>
                   <Separator />
@@ -404,22 +451,30 @@ export default function ReservationConfirmation() {
                 <Separator />
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Booking Status</span>
-                    <Badge className={
-                      booking.status === "confirmed" 
-                        ? "bg-green-500/20 text-green-400 border-green-500/50" 
-                        : "bg-yellow-500/20 text-yellow-400 border-yellow-500/50"
-                    }>
+                    <span className="text-muted-foreground">
+                      Booking Status
+                    </span>
+                    <Badge
+                      className={
+                        booking.status === "confirmed"
+                          ? "bg-green-500/20 text-green-400 border-green-500/50"
+                          : "bg-yellow-500/20 text-yellow-400 border-yellow-500/50"
+                      }
+                    >
                       {booking.status}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Payment Status</span>
-                    <Badge className={
-                      booking.paymentStatus === "paid" 
-                        ? "bg-green-500/20 text-green-400 border-green-500/50" 
-                        : "bg-yellow-500/20 text-yellow-400 border-yellow-500/50"
-                    }>
+                    <span className="text-muted-foreground">
+                      Payment Status
+                    </span>
+                    <Badge
+                      className={
+                        booking.paymentStatus === "paid"
+                          ? "bg-green-500/20 text-green-400 border-green-500/50"
+                          : "bg-yellow-500/20 text-yellow-400 border-yellow-500/50"
+                      }
+                    >
                       {booking.paymentStatus}
                     </Badge>
                   </div>
@@ -436,7 +491,9 @@ export default function ReservationConfirmation() {
                 <div className="flex gap-3">
                   <MapPin className="w-5 h-5 text-primary flex-shrink-0 mt-1" />
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">Address</p>
+                    <p className="text-sm text-muted-foreground mb-1">
+                      Address
+                    </p>
                     <p className="font-bold">
                       {hotelContact.addressLine1}
                       <br />
@@ -465,15 +522,18 @@ export default function ReservationConfirmation() {
 
             {/* Actions */}
             <div className="space-y-2">
-              <Button asChild className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                <Link href="/dashboard">
-                  Back to Dashboard
-                </Link>
+              <Button
+                asChild
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Link href="/dashboard">Back to Dashboard</Link>
               </Button>
-              <Button asChild variant="outline" className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">
-                <Link href="/rooms">
-                  Book Another Room
-                </Link>
+              <Button
+                asChild
+                variant="outline"
+                className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+              >
+                <Link href="/rooms">Book Another Room</Link>
               </Button>
             </div>
           </div>

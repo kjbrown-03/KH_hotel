@@ -38,25 +38,38 @@ import {
 } from "@/components/ui/popover";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { addDays, format, isAfter, isBefore, startOfDay } from "date-fns";
+import { format, isAfter, isBefore, startOfDay } from "date-fns";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
-import { formatPriceXaf } from "@/lib/hotel";
+import { formatPriceXaf, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
 import { useFavoriteRooms } from "@/hooks/useFavoriteRooms";
+import { useDateRange } from "@/hooks/useDateRange";
 
 export default function Rooms() {
   const { isAuthenticated } = useAuth();
   const { t, dateLocale } = useLanguage();
-  const [checkIn, setCheckIn] = useState<Date>();
-  const [checkOut, setCheckOut] = useState<Date>();
   const [roomTypeFilter, setRoomTypeFilter] = useState<string>("all");
   const [availabilityChecked, setAvailabilityChecked] = useState(false);
-  const [availableRoomIds, setAvailableRoomIds] = useState<Set<number> | null>(null);
+  const [availableRoomIds, setAvailableRoomIds] = useState<Set<number> | null>(
+    null
+  );
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
   const { isFavorite, toggleFavorite } = useFavoriteRooms();
+
+  const onDatesChange = () => {
+    setAvailabilityChecked(false);
+    setAvailableRoomIds(null);
+  };
+  const {
+    checkIn,
+    checkOut,
+    handleCheckInSelect: baseCheckInSelect,
+    handleCheckOutSelect: baseCheckOutSelect,
+    resetDates,
+  } = useDateRange({ onDatesChange });
 
   const { data: allRooms, isLoading } = trpc.rooms.list.useQuery();
 
@@ -102,28 +115,17 @@ export default function Rooms() {
   const handleShowAllRooms = () => {
     setAvailabilityChecked(false);
     setAvailableRoomIds(null);
-    setCheckIn(undefined);
-    setCheckOut(undefined);
+    resetDates();
   };
 
   const handleCheckInSelect = (date: Date | undefined) => {
-    setCheckIn(date);
-    if (date && (!checkOut || !isAfter(checkOut, date))) {
-      setCheckOut(addDays(date, 1));
-    }
-    setAvailabilityChecked(false);
-    setAvailableRoomIds(null);
+    baseCheckInSelect(date);
   };
 
   const handleCheckOutSelect = (date: Date | undefined) => {
-    if (date && checkIn && !isAfter(date, checkIn)) {
+    if (!baseCheckOutSelect(date)) {
       toast.error(t("Check-out date must be after check-in date"));
-      return;
     }
-
-    setCheckOut(date);
-    setAvailabilityChecked(false);
-    setAvailableRoomIds(null);
   };
 
   const filteredRooms = allRooms?.filter(
@@ -154,7 +156,9 @@ export default function Rooms() {
                 <ArrowLeft className="w-5 h-5" />
               </Link>
             </Button>
-            <h1 className="text-4xl font-bold gold-shimmer">{t("Our Suites")}</h1>
+            <h1 className="text-4xl font-bold gold-shimmer">
+              {t("Our Suites")}
+            </h1>
           </div>
           <p className="text-muted-foreground text-lg">
             {t("Discover your perfect sanctuary of luxury and comfort")}
@@ -171,7 +175,10 @@ export default function Rooms() {
               </label>
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full justify-start text-left">
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-left"
+                  >
                     {checkIn
                       ? format(checkIn, "dd/MM/yyyy", { locale: dateLocale })
                       : t("Select a date")}
@@ -194,7 +201,10 @@ export default function Rooms() {
               </label>
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full justify-start text-left">
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-left"
+                  >
                     {checkOut
                       ? format(checkOut, "dd/MM/yyyy", { locale: dateLocale })
                       : t("Select a date")}
@@ -234,7 +244,9 @@ export default function Rooms() {
                   <SelectItem value="all">{t("All room types")}</SelectItem>
                   <SelectItem value="deluxe">{t("Deluxe")}</SelectItem>
                   <SelectItem value="suite">{t("Suite")}</SelectItem>
-                  <SelectItem value="presidential">{t("Presidential")}</SelectItem>
+                  <SelectItem value="presidential">
+                    {t("Presidential")}
+                  </SelectItem>
                   <SelectItem value="penthouse">{t("Penthouse")}</SelectItem>
                 </SelectContent>
               </Select>
@@ -246,7 +258,9 @@ export default function Rooms() {
                 onClick={handleCheckAvailability}
                 disabled={!checkIn || !checkOut || isCheckingAvailability}
               >
-                {isCheckingAvailability ? t("Checking...") : t("Check availability")}
+                {isCheckingAvailability
+                  ? t("Checking...")
+                  : t("Check availability")}
               </Button>
             </div>
           </div>
@@ -302,19 +316,25 @@ export default function Rooms() {
                   <Card
                     key={room.id}
                     className={`bg-card border-border transition-all duration-300 group overflow-hidden ${
-                      available ? "hover:border-primary" : "opacity-70 grayscale-[50%]"
+                      available
+                        ? "hover:border-primary"
+                        : "opacity-70 grayscale-[50%]"
                     }`}
                   >
                     <div className="relative h-64 overflow-hidden">
                       <img
-                        src={room.photos[0] || "/images/room-1.jpg"}
+                        src={room.photos[0] || DEFAULT_ROOM_IMAGE}
                         alt={room.name}
                         className={`w-full h-full object-cover transition-transform duration-500 ${
-                          available ? "group-hover:scale-110 cursor-pointer" : "cursor-not-allowed"
+                          available
+                            ? "group-hover:scale-110 cursor-pointer"
+                            : "cursor-not-allowed"
                         }`}
                         onClick={() => {
                           if (available) {
-                            setSelectedImage(room.photos[0] || "/images/room-1.jpg");
+                            setSelectedImage(
+                              room.photos[0] || DEFAULT_ROOM_IMAGE
+                            );
                           }
                         }}
                       />
@@ -324,7 +344,9 @@ export default function Rooms() {
                           <button
                             type="button"
                             onClick={() =>
-                              setSelectedImage(room.photos[0] || "/images/room-1.jpg")
+                              setSelectedImage(
+                                room.photos[0] || DEFAULT_ROOM_IMAGE
+                              )
                             }
                             className="absolute top-3 left-3 bg-background/70 backdrop-blur-sm text-foreground p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:bg-background"
                           >
@@ -367,10 +389,17 @@ export default function Rooms() {
                           {checkIn && checkOut && (
                             <span className="text-sm text-muted-foreground text-center px-4">
                               {t("from {start} to {end}")
-                                .replace("{start}", format(checkIn, "dd/MM", { locale: dateLocale }))
+                                .replace(
+                                  "{start}",
+                                  format(checkIn, "dd/MM", {
+                                    locale: dateLocale,
+                                  })
+                                )
                                 .replace(
                                   "{end}",
-                                  format(checkOut, "dd/MM/yyyy", { locale: dateLocale })
+                                  format(checkOut, "dd/MM/yyyy", {
+                                    locale: dateLocale,
+                                  })
                                 )}
                             </span>
                           )}
@@ -394,7 +423,8 @@ export default function Rooms() {
                         )}
                       </div>
                       <CardDescription className="text-primary text-xl font-bold">
-                        {formatPriceXaf(room.pricePerNight)} {t("per night short")}
+                        {formatPriceXaf(room.pricePerNight)}{" "}
+                        {t("per night short")}
                       </CardDescription>
                     </CardHeader>
 
@@ -410,7 +440,9 @@ export default function Rooms() {
                         </div>
                         <div className="flex items-center gap-2">
                           <Users className="w-4 h-4 text-primary" />
-                          <span>{room.maxGuests} {t("people short")}</span>
+                          <span>
+                            {room.maxGuests} {t("people short")}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Maximize className="w-4 h-4 text-primary" />
@@ -473,7 +505,11 @@ export default function Rooms() {
               <p className="text-2xl text-muted-foreground mb-4">
                 {t("No rooms found")}
               </p>
-              <Button variant="outline" onClick={handleShowAllRooms} className="border-primary text-primary">
+              <Button
+                variant="outline"
+                onClick={handleShowAllRooms}
+                className="border-primary text-primary"
+              >
                 {t("View all rooms")}
               </Button>
             </div>
@@ -481,7 +517,10 @@ export default function Rooms() {
         </div>
       </section>
 
-      <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
+      <Dialog
+        open={!!selectedImage}
+        onOpenChange={() => setSelectedImage(null)}
+      >
         <DialogContent className="max-w-4xl p-0 bg-background border-border overflow-hidden">
           <button
             type="button"

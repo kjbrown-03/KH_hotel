@@ -6,7 +6,7 @@ import { Heart } from "lucide-react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useFavoriteRooms } from "@/hooks/useFavoriteRooms";
-import { formatPriceXaf } from "@/lib/hotel";
+import { formatPriceXaf, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Favorites() {
@@ -42,9 +42,12 @@ export default function Favorites() {
             ) : favoriteRooms.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-2">
                 {favoriteRooms.map(room => (
-                  <Card key={room.id} className="bg-background border-border overflow-hidden">
+                  <Card
+                    key={room.id}
+                    className="bg-background border-border overflow-hidden"
+                  >
                     <img
-                      src={room.photos[0] || "/images/room-1.jpg"}
+                      src={room.photos[0] || DEFAULT_ROOM_IMAGE}
                       alt={room.name}
                       className="h-48 w-full object-cover"
                     />
@@ -66,7 +69,8 @@ export default function Favorites() {
                         </button>
                       </div>
                       <p className="font-semibold text-primary">
-                        {formatPriceXaf(room.pricePerNight)} {t("per night short")}
+                        {formatPriceXaf(room.pricePerNight)}{" "}
+                        {t("per night short")}
                       </p>
                       <Button asChild className="w-full">
                         <Link href={`/book/${room.id}`}>{t("Book now")}</Link>

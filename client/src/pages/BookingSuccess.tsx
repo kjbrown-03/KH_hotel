@@ -23,7 +23,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { differenceInDays, format } from "date-fns";
-import { formatPriceXaf } from "@/lib/hotel";
+import { formatPriceXaf, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
 
 export default function BookingSuccess() {
   const params = new URLSearchParams(
@@ -141,15 +141,19 @@ export default function BookingSuccess() {
               </div>
               <CardTitle>Verification du paiement</CardTitle>
               <CardDescription>
-                Nous attendons la confirmation Stripe pour generer votre facture.
+                Nous attendons la confirmation Stripe pour generer votre
+                facture.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-center">
               <p className="text-muted-foreground">
-                Cette page se met a jour automatiquement des que le paiement est valide.
+                Cette page se met a jour automatiquement des que le paiement est
+                valide.
               </p>
               <Button asChild className="w-full">
-                <Link href={`/reservation/${booking.id}`}>Voir la reservation</Link>
+                <Link href={`/reservation/${booking.id}`}>
+                  Voir la reservation
+                </Link>
               </Button>
             </CardContent>
           </Card>
@@ -169,7 +173,10 @@ export default function BookingSuccess() {
                       </div>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      Facture No: <span className="font-medium text-foreground">{invoiceNumber}</span>
+                      Facture No:{" "}
+                      <span className="font-medium text-foreground">
+                        {invoiceNumber}
+                      </span>
                     </p>
                     <p className="text-sm text-muted-foreground">
                       Date: {format(paidAt ?? new Date(), "PPP p")}
@@ -181,7 +188,8 @@ export default function BookingSuccess() {
                       Paiement confirme
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Transaction: {payment?.stripePaymentIntentId || "Enregistre"}
+                      Transaction:{" "}
+                      {payment?.stripePaymentIntentId || "Enregistre"}
                     </p>
                   </div>
                 </div>
@@ -228,7 +236,9 @@ export default function BookingSuccess() {
                     </div>
                     <span>{nights}</span>
                     <span>{formatPriceXaf(unitPrice)}</span>
-                    <span className="font-medium">{formatPriceXaf(booking.totalPrice)}</span>
+                    <span className="font-medium">
+                      {formatPriceXaf(booking.totalPrice)}
+                    </span>
                   </div>
                 </div>
 
@@ -239,7 +249,8 @@ export default function BookingSuccess() {
                       <div>
                         <p className="font-medium">Paiement securise</p>
                         <p className="text-sm text-muted-foreground">
-                          Le reglement a ete confirme par le systeme, via Stripe ou le mode de demonstration.
+                          Le reglement a ete confirme par le systeme, via Stripe
+                          ou le mode de demonstration.
                         </p>
                       </div>
                     </div>
@@ -248,7 +259,8 @@ export default function BookingSuccess() {
                       <div>
                         <p className="font-medium">Confirmation envoyee</p>
                         <p className="text-sm text-muted-foreground">
-                          Un email de confirmation a ete adresse a {booking.guestEmail}.
+                          Un email de confirmation a ete adresse a{" "}
+                          {booking.guestEmail}.
                         </p>
                       </div>
                     </div>
@@ -260,13 +272,17 @@ export default function BookingSuccess() {
                       <span>{formatPriceXaf(booking.totalPrice)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Taxes et frais</span>
+                      <span className="text-muted-foreground">
+                        Taxes et frais
+                      </span>
                       <span>Inclus</span>
                     </div>
                     <Separator />
                     <div className="flex justify-between text-lg font-semibold">
                       <span>Total paye</span>
-                      <span className="text-primary">{formatPriceXaf(booking.totalPrice)}</span>
+                      <span className="text-primary">
+                        {formatPriceXaf(booking.totalPrice)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -281,13 +297,15 @@ export default function BookingSuccess() {
                 <CardContent className="space-y-4">
                   <div className="flex items-start gap-4">
                     <img
-                      src={room.photos[0] || "/images/room-1.jpg"}
+                      src={room.photos[0] || DEFAULT_ROOM_IMAGE}
                       alt={room.name}
                       className="w-24 h-24 rounded-lg object-cover"
                     />
                     <div>
                       <p className="font-semibold">{room.name}</p>
-                      <p className="text-sm text-muted-foreground">{room.description}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {room.description}
+                      </p>
                     </div>
                   </div>
                   <Separator />

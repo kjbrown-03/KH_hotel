@@ -3,17 +3,13 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Link, useLocation } from "wouter";
-import {
-  Calendar,
-  Users,
-  X,
-  CheckCircle,
-} from "lucide-react";
+import { Calendar, Users, X, CheckCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { getStatusColor, getPaymentStatusColor } from "@/lib/status";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,16 +22,22 @@ import {
 } from "@/components/ui/alert-dialog";
 import DashboardLayout from "@/components/DashboardLayout";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatPriceXaf } from "@/lib/hotel";
+import { formatPriceXaf, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { t, dateLocale } = useLanguage();
   const [, setLocation] = useLocation();
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [selectedBookingId, setSelectedBookingId] = useState<number | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<number | null>(
+    null
+  );
 
-  const { data: bookings, isLoading, refetch } = trpc.bookings.myBookings.useQuery();
+  const {
+    data: bookings,
+    isLoading,
+    refetch,
+  } = trpc.bookings.myBookings.useQuery();
   const { data: rooms } = trpc.rooms.list.useQuery();
   const cancelBooking = trpc.bookings.cancel.useMutation();
 
@@ -58,35 +60,8 @@ export default function Dashboard() {
     }
   };
 
-  const getRoomById = (roomId: number) => rooms?.find(room => room.id === roomId);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "confirmed":
-        return "bg-green-500/20 text-green-400 border-green-500/50";
-      case "pending":
-        return "bg-yellow-500/20 text-yellow-400 border-yellow-500/50";
-      case "cancelled":
-        return "bg-red-500/20 text-red-400 border-red-500/50";
-      case "completed":
-        return "bg-blue-500/20 text-blue-400 border-blue-500/50";
-      default:
-        return "bg-muted text-muted-foreground";
-    }
-  };
-
-  const getPaymentStatusColor = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "bg-green-500/20 text-green-400 border-green-500/50";
-      case "pending":
-        return "bg-yellow-500/20 text-yellow-400 border-yellow-500/50";
-      case "refunded":
-        return "bg-blue-500/20 text-blue-400 border-blue-500/50";
-      default:
-        return "bg-muted text-muted-foreground";
-    }
-  };
+  const getRoomById = (roomId: number) =>
+    rooms?.find(room => room.id === roomId);
 
   const upcomingBookings = bookings?.filter(
     booking =>
@@ -109,12 +84,17 @@ export default function Dashboard() {
           <div className="container py-6">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-4xl font-bold gold-shimmer">{t("My Bookings")}</h1>
+                <h1 className="text-4xl font-bold gold-shimmer">
+                  {t("My Bookings")}
+                </h1>
                 <p className="text-muted-foreground mt-2">
                   {t("Welcome back,")} {user?.name}
                 </p>
               </div>
-              <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
+              <Button
+                asChild
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
                 <Link href="/rooms">{t("Book Another Room")}</Link>
               </Button>
             </div>
@@ -131,16 +111,21 @@ export default function Dashboard() {
             <div className="space-y-12">
               {upcomingBookings && upcomingBookings.length > 0 && (
                 <section>
-                  <h2 className="text-3xl font-bold mb-6 text-primary">{t("Upcoming Stays")}</h2>
+                  <h2 className="text-3xl font-bold mb-6 text-primary">
+                    {t("Upcoming Stays")}
+                  </h2>
                   <div className="grid grid-cols-1 gap-6">
                     {upcomingBookings.map(booking => {
                       const room = getRoomById(booking.roomId);
                       return (
-                        <Card key={booking.id} className="bg-card border-border hover:border-primary transition-all">
+                        <Card
+                          key={booking.id}
+                          className="bg-card border-border hover:border-primary transition-all"
+                        >
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div className="md:col-span-1">
                               <img
-                                src={room?.photos[0] || "/images/room-1.jpg"}
+                                src={room?.photos[0] || DEFAULT_ROOM_IMAGE}
                                 alt={room?.name}
                                 className="w-full h-full object-cover rounded-l"
                               />
@@ -149,16 +134,25 @@ export default function Dashboard() {
                             <div className="md:col-span-2 p-6">
                               <div className="flex justify-between items-start mb-4">
                                 <div>
-                                  <h3 className="text-2xl font-bold mb-2">{room?.name}</h3>
+                                  <h3 className="text-2xl font-bold mb-2">
+                                    {room?.name}
+                                  </h3>
                                   <p className="text-muted-foreground">
-                                    {t("Booking #")}{booking.id}
+                                    {t("Booking #")}
+                                    {booking.id}
                                   </p>
                                 </div>
                                 <div className="flex gap-2">
-                                  <Badge className={getStatusColor(booking.status)}>
+                                  <Badge
+                                    className={getStatusColor(booking.status)}
+                                  >
                                     {t(booking.status)}
                                   </Badge>
-                                  <Badge className={getPaymentStatusColor(booking.paymentStatus)}>
+                                  <Badge
+                                    className={getPaymentStatusColor(
+                                      booking.paymentStatus
+                                    )}
+                                  >
                                     {t(booking.paymentStatus)}
                                   </Badge>
                                 </div>
@@ -170,7 +164,11 @@ export default function Dashboard() {
                                   <div>
                                     <p className="text-xs">{t("Check-in")}</p>
                                     <p className="font-medium text-foreground">
-                                      {format(new Date(booking.checkInDate), "PPP", { locale: dateLocale })}
+                                      {format(
+                                        new Date(booking.checkInDate),
+                                        "PPP",
+                                        { locale: dateLocale }
+                                      )}
                                     </p>
                                   </div>
                                 </div>
@@ -179,7 +177,11 @@ export default function Dashboard() {
                                   <div>
                                     <p className="text-xs">{t("Check-out")}</p>
                                     <p className="font-medium text-foreground">
-                                      {format(new Date(booking.checkOutDate), "PPP", { locale: dateLocale })}
+                                      {format(
+                                        new Date(booking.checkOutDate),
+                                        "PPP",
+                                        { locale: dateLocale }
+                                      )}
                                     </p>
                                   </div>
                                 </div>
@@ -187,13 +189,17 @@ export default function Dashboard() {
                                   <Users className="w-4 h-4 text-primary" />
                                   <div>
                                     <p className="text-xs">{t("Guests")}</p>
-                                    <p className="font-medium text-foreground">{booking.numberOfGuests}</p>
+                                    <p className="font-medium text-foreground">
+                                      {booking.numberOfGuests}
+                                    </p>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-2 text-muted-foreground">
                                   <CheckCircle className="w-4 h-4 text-primary" />
                                   <div>
-                                    <p className="text-xs">{t("Total Price")}</p>
+                                    <p className="text-xs">
+                                      {t("Total Price")}
+                                    </p>
                                     <p className="font-medium text-foreground">
                                       {formatPriceXaf(booking.totalPrice)}
                                     </p>
@@ -206,24 +212,31 @@ export default function Dashboard() {
                                   <p className="text-xs text-muted-foreground mb-1">
                                     {t("Special Requests")}
                                   </p>
-                                  <p className="text-sm">{booking.specialRequests}</p>
+                                  <p className="text-sm">
+                                    {booking.specialRequests}
+                                  </p>
                                 </div>
                               )}
 
                               <div className="flex gap-2">
-                                {booking.status === "pending" && booking.paymentStatus === "pending" && (
-                                  <Button
-                                    onClick={() => setLocation(`/payment/${booking.id}`)}
-                                    className="bg-primary text-primary-foreground hover:bg-primary/90"
-                                  >
-                                    {t("Complete Payment")}
-                                  </Button>
-                                )}
+                                {booking.status === "pending" &&
+                                  booking.paymentStatus === "pending" && (
+                                    <Button
+                                      onClick={() =>
+                                        setLocation(`/payment/${booking.id}`)
+                                      }
+                                      className="bg-primary text-primary-foreground hover:bg-primary/90"
+                                    >
+                                      {t("Complete Payment")}
+                                    </Button>
+                                  )}
                                 {booking.status !== "cancelled" &&
                                   booking.status !== "completed" && (
                                     <Button
                                       variant="destructive"
-                                      onClick={() => handleCancelClick(booking.id)}
+                                      onClick={() =>
+                                        handleCancelClick(booking.id)
+                                      }
                                       disabled={cancelBooking.isPending}
                                     >
                                       <X className="w-4 h-4 mr-2" />
@@ -249,11 +262,14 @@ export default function Dashboard() {
                     {pastBookings.map(booking => {
                       const room = getRoomById(booking.roomId);
                       return (
-                        <Card key={booking.id} className="bg-card border-border opacity-75">
+                        <Card
+                          key={booking.id}
+                          className="bg-card border-border opacity-75"
+                        >
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div className="md:col-span-1">
                               <img
-                                src={room?.photos[0] || "/images/room-1.jpg"}
+                                src={room?.photos[0] || DEFAULT_ROOM_IMAGE}
                                 alt={room?.name}
                                 className="w-full h-full object-cover rounded-l grayscale"
                               />
@@ -262,12 +278,17 @@ export default function Dashboard() {
                             <div className="md:col-span-2 p-6">
                               <div className="flex justify-between items-start mb-4">
                                 <div>
-                                  <h3 className="text-2xl font-bold mb-2">{room?.name}</h3>
+                                  <h3 className="text-2xl font-bold mb-2">
+                                    {room?.name}
+                                  </h3>
                                   <p className="text-muted-foreground">
-                                    {t("Booking #")}{booking.id}
+                                    {t("Booking #")}
+                                    {booking.id}
                                   </p>
                                 </div>
-                                <Badge className={getStatusColor(booking.status)}>
+                                <Badge
+                                  className={getStatusColor(booking.status)}
+                                >
                                   {t(booking.status)}
                                 </Badge>
                               </div>
@@ -278,7 +299,11 @@ export default function Dashboard() {
                                   <div>
                                     <p className="text-xs">{t("Check-in")}</p>
                                     <p className="font-medium">
-                                      {format(new Date(booking.checkInDate), "PPP", { locale: dateLocale })}
+                                      {format(
+                                        new Date(booking.checkInDate),
+                                        "PPP",
+                                        { locale: dateLocale }
+                                      )}
                                     </p>
                                   </div>
                                 </div>
@@ -287,7 +312,11 @@ export default function Dashboard() {
                                   <div>
                                     <p className="text-xs">{t("Check-out")}</p>
                                     <p className="font-medium">
-                                      {format(new Date(booking.checkOutDate), "PPP", { locale: dateLocale })}
+                                      {format(
+                                        new Date(booking.checkOutDate),
+                                        "PPP",
+                                        { locale: dateLocale }
+                                      )}
                                     </p>
                                   </div>
                                 </div>
@@ -303,9 +332,16 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="text-center py-20">
-              <h3 className="text-2xl font-bold mb-4">{t("No bookings yet")}</h3>
-              <p className="text-muted-foreground mb-8">{t("Start your luxury journey today")}</p>
-              <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
+              <h3 className="text-2xl font-bold mb-4">
+                {t("No bookings yet")}
+              </h3>
+              <p className="text-muted-foreground mb-8">
+                {t("Start your luxury journey today")}
+              </p>
+              <Button
+                asChild
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
                 <Link href="/rooms">{t("Browse Rooms")}</Link>
               </Button>
             </div>

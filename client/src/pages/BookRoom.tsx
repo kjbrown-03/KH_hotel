@@ -19,23 +19,19 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
-  addDays,
   differenceInDays,
   format,
   isAfter,
   isBefore,
   startOfDay,
 } from "date-fns";
-import {
-  ArrowLeft,
-  Calendar as CalendarIcon,
-  Users,
-  CreditCard,
-} from "lucide-react";
+import { Calendar as CalendarIcon, Users, CreditCard } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPriceXaf } from "@/lib/hotel";
+import { formatPriceXaf, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
+import { PageHeader } from "@/components/PageHeader";
+import { useDateRange } from "@/hooks/useDateRange";
 
 const getUrlDates = () => {
   const search = window.location.search;
@@ -56,8 +52,11 @@ export default function BookRoom() {
   const roomId = parseInt(params.id || "0");
 
   const urlDates = getUrlDates();
-  const [checkIn, setCheckIn] = useState<Date | undefined>(urlDates.checkIn);
-  const [checkOut, setCheckOut] = useState<Date | undefined>(urlDates.checkOut);
+  const { checkIn, checkOut, handleCheckInSelect, handleCheckOutSelect } =
+    useDateRange({
+      initialCheckIn: urlDates.checkIn,
+      initialCheckOut: urlDates.checkOut,
+    });
   const [numberOfGuests, setNumberOfGuests] = useState(1);
   const [guestName, setGuestName] = useState(user?.name || "");
   const [guestEmail, setGuestEmail] = useState(user?.email || "");
@@ -74,25 +73,17 @@ export default function BookRoom() {
     }
   }, [user]);
 
-  const handleCheckInSelect = (date: Date | undefined) => {
-    setCheckIn(date);
-
-    if (date && (!checkOut || !isAfter(checkOut, date))) {
-      setCheckOut(addDays(date, 1));
+  const handleCheckOutWithToast = (date: Date | undefined) => {
+    if (!handleCheckOutSelect(date)) {
+      toast.error(
+        "La date de depart doit etre strictement apres la date d'arrivee"
+      );
     }
-  };
-
-  const handleCheckOutSelect = (date: Date | undefined) => {
-    if (date && checkIn && !isAfter(date, checkIn)) {
-      toast.error("La date de depart doit etre strictement apres la date d'arrivee");
-      return;
-    }
-
-    setCheckOut(date);
   };
 
   const nights = checkIn && checkOut ? differenceInDays(checkOut, checkIn) : 0;
-  const totalPrice = room && nights > 0 ? parseFloat(room.pricePerNight) * nights : 0;
+  const totalPrice =
+    room && nights > 0 ? parseFloat(room.pricePerNight) * nights : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,21 +157,11 @@ export default function BookRoom() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container py-6">
-          <div className="flex items-center gap-4">
-            <Button asChild variant="ghost" size="icon">
-              <Link href="/rooms">
-                <ArrowLeft className="w-5 h-5" />
-              </Link>
-            </Button>
-            <div>
-              <h1 className="text-4xl font-bold gold-shimmer">Complete Your Booking</h1>
-              <p className="text-muted-foreground mt-2">Reserve your luxury experience</p>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Complete Your Booking"
+        subtitle="Reserve your luxury experience"
+        backHref="/rooms"
+      />
 
       <div className="container py-12">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -188,7 +169,7 @@ export default function BookRoom() {
             <Card className="bg-card border-border overflow-hidden">
               <div className="relative h-64">
                 <img
-                  src={room.photos[0] || "/images/room-1.jpg"}
+                  src={room.photos[0] || DEFAULT_ROOM_IMAGE}
                   alt={room.name}
                   className="w-full h-full object-cover"
                 />
@@ -248,17 +229,28 @@ export default function BookRoom() {
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="checkIn" className="text-primary flex items-center gap-2">
+                      <Label
+                        htmlFor="checkIn"
+                        className="text-primary flex items-center gap-2"
+                      >
                         <CalendarIcon className="w-4 h-4" />
                         Arrivee
                       </Label>
                       <Popover>
                         <PopoverTrigger asChild>
-                          <Button variant="outline" className="w-full justify-start text-left">
-                            {checkIn ? format(checkIn, "dd/MM/yyyy") : "Selectionner une date"}
+                          <Button
+                            variant="outline"
+                            className="w-full justify-start text-left"
+                          >
+                            {checkIn
+                              ? format(checkIn, "dd/MM/yyyy")
+                              : "Selectionner une date"}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0 bg-popover" align="start">
+                        <PopoverContent
+                          className="w-auto p-0 bg-popover"
+                          align="start"
+                        >
                           <Calendar
                             mode="single"
                             selected={checkIn}
@@ -272,24 +264,42 @@ export default function BookRoom() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="checkOut" className="text-primary flex items-center gap-2">
+                      <Label
+                        htmlFor="checkOut"
+                        className="text-primary flex items-center gap-2"
+                      >
                         <CalendarIcon className="w-4 h-4" />
                         Depart
                       </Label>
                       <Popover>
                         <PopoverTrigger asChild>
-                          <Button variant="outline" className="w-full justify-start text-left">
-                            {checkOut ? format(checkOut, "dd/MM/yyyy") : "Selectionner une date"}
+                          <Button
+                            variant="outline"
+                            className="w-full justify-start text-left"
+                          >
+                            {checkOut
+                              ? format(checkOut, "dd/MM/yyyy")
+                              : "Selectionner une date"}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0 bg-popover" align="start">
+                        <PopoverContent
+                          className="w-auto p-0 bg-popover"
+                          align="start"
+                        >
                           <Calendar
                             mode="single"
                             selected={checkOut}
-                            onSelect={handleCheckOutSelect}
+                            onSelect={handleCheckOutWithToast}
                             disabled={date => {
-                              if (isBefore(startOfDay(date), startOfDay(new Date()))) return true;
-                              if (checkIn && !isAfter(date, checkIn)) return true;
+                              if (
+                                isBefore(
+                                  startOfDay(date),
+                                  startOfDay(new Date())
+                                )
+                              )
+                                return true;
+                              if (checkIn && !isAfter(date, checkIn))
+                                return true;
                               return false;
                             }}
                           />
@@ -299,7 +309,10 @@ export default function BookRoom() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="guests" className="text-primary flex items-center gap-2">
+                    <Label
+                      htmlFor="guests"
+                      className="text-primary flex items-center gap-2"
+                    >
                       <Users className="w-4 h-4" />
                       Number of Guests
                     </Label>
@@ -309,7 +322,9 @@ export default function BookRoom() {
                       min="1"
                       max={room.maxGuests}
                       value={numberOfGuests}
-                      onChange={e => setNumberOfGuests(parseInt(e.target.value) || 1)}
+                      onChange={e =>
+                        setNumberOfGuests(parseInt(e.target.value) || 1)
+                      }
                       className="bg-background"
                     />
                   </div>

@@ -2,8 +2,7 @@ import { Request, Response } from "express";
 import Stripe from "stripe";
 import * as db from "./db";
 import * as emailService from "./email-service";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "");
+import { getStripeClient } from "./utils";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const sig = req.headers["stripe-signature"];
@@ -16,7 +15,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   let event: Stripe.Event;
 
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripeClient().webhooks.constructEvent(
       req.body,
       sig,
       process.env.STRIPE_WEBHOOK_SECRET || ""
@@ -27,9 +26,11 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   }
 
   // Handle test events
-  if (event.id.startsWith('evt_test_')) {
-    console.log("[Webhook] Test event detected, returning verification response");
-    return res.json({ 
+  if (event.id.startsWith("evt_test_")) {
+    console.log(
+      "[Webhook] Test event detected, returning verification response"
+    );
+    return res.json({
       verified: true,
     });
   }
@@ -66,19 +67,21 @@ export async function handleStripeWebhook(req: Request, res: Response) {
           status: "succeeded",
         });
 
-        console.log(`[Webhook] Booking ${bookingId} confirmed and payment recorded`);
-        
+        console.log(
+          `[Webhook] Booking ${bookingId} confirmed and payment recorded`
+        );
+
         // Send payment confirmation email
         const updatedBooking = await db.getBookingById(parseInt(bookingId));
         const room = await db.getRoomById(updatedBooking?.roomId || 0);
         if (updatedBooking && room) {
           await emailService.sendPaymentConfirmationEmail(
-            updatedBooking, 
-            room.name, 
+            updatedBooking,
+            room.name,
             ((session.amount_total || 0) / 100).toFixed(2)
           );
         }
-        
+
         break;
       }
 
@@ -91,7 +94,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
       case "payment_intent.payment_failed": {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         console.log("[Webhook] Payment failed:", paymentIntent.id);
-        
+
         // Update payment status if we have the payment intent ID
         const payment = await db.getPaymentByBookingId(
           parseInt(paymentIntent.metadata?.booking_id || "0")

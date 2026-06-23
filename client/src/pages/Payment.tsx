@@ -1,19 +1,27 @@
 import { useParams, Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, CreditCard, Loader2 } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { CreditCard, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
-import { formatPriceXaf } from "@/lib/hotel";
+import { formatPriceXaf, DEFAULT_ROOM_IMAGE } from "@/lib/hotel";
+import { PageHeader } from "@/components/PageHeader";
 
 export default function Payment() {
   const params = useParams<{ id: string }>();
   const bookingId = parseInt(params.id || "0");
 
-  const { data: booking, isLoading: bookingLoading } = trpc.bookings.getById.useQuery({ id: bookingId });
+  const { data: booking, isLoading: bookingLoading } =
+    trpc.bookings.getById.useQuery({ id: bookingId });
   const { data: room, isLoading: roomLoading } = trpc.rooms.getById.useQuery(
     { id: booking?.roomId || 0 },
     { enabled: !!booking }
@@ -23,11 +31,11 @@ export default function Payment() {
 
   const handlePayment = async () => {
     try {
-      const { url } = await createCheckout.mutateAsync({ 
+      const { url } = await createCheckout.mutateAsync({
         bookingId,
-        origin: window.location.origin
+        origin: window.location.origin,
       });
-      
+
       if (url) {
         toast.info("Redirecting to secure payment...");
         window.location.href = url;
@@ -79,11 +87,18 @@ export default function Payment() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Card className="bg-card border-border max-w-md">
           <CardHeader>
-            <CardTitle className="text-2xl text-primary">Payment Complete</CardTitle>
-            <CardDescription>This booking has already been paid</CardDescription>
+            <CardTitle className="text-2xl text-primary">
+              Payment Complete
+            </CardTitle>
+            <CardDescription>
+              This booking has already been paid
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button asChild className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button
+              asChild
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            >
               <Link href={`/booking-success?booking_id=${booking.id}`}>
                 View Invoice
               </Link>
@@ -96,21 +111,11 @@ export default function Payment() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container py-6">
-          <div className="flex items-center gap-4">
-            <Button asChild variant="ghost" size="icon">
-              <Link href="/dashboard">
-                <ArrowLeft className="w-5 h-5" />
-              </Link>
-            </Button>
-            <div>
-              <h1 className="text-4xl font-bold gold-shimmer">Complete Payment</h1>
-              <p className="text-muted-foreground mt-2">Secure checkout with Stripe</p>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Complete Payment"
+        subtitle="Secure checkout with Stripe"
+        backHref="/dashboard"
+      />
 
       <div className="container py-12">
         <div className="max-w-2xl mx-auto">
@@ -121,14 +126,16 @@ export default function Payment() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-start gap-4">
-                <img 
-                  src={room.photos[0] || "/images/room-1.jpg"} 
+                <img
+                  src={room.photos[0] || DEFAULT_ROOM_IMAGE}
                   alt={room.name}
                   className="w-32 h-32 object-cover rounded"
                 />
                 <div className="flex-1">
                   <h3 className="text-xl font-bold mb-2">{room.name}</h3>
-                  <p className="text-muted-foreground text-sm mb-2">{room.description}</p>
+                  <p className="text-muted-foreground text-sm mb-2">
+                    {room.description}
+                  </p>
                 </div>
               </div>
 
@@ -143,14 +150,20 @@ export default function Payment() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Check-in:</span>
-                  <span className="font-medium">{format(new Date(booking.checkInDate), "PPP")}</span>
+                  <span className="font-medium">
+                    {format(new Date(booking.checkInDate), "PPP")}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Check-out:</span>
-                  <span className="font-medium">{format(new Date(booking.checkOutDate), "PPP")}</span>
+                  <span className="font-medium">
+                    {format(new Date(booking.checkOutDate), "PPP")}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Number of Guests:</span>
+                  <span className="text-muted-foreground">
+                    Number of Guests:
+                  </span>
                   <span className="font-medium">{booking.numberOfGuests}</span>
                 </div>
               </div>
@@ -178,16 +191,22 @@ export default function Payment() {
               <div className="space-y-4">
                 <div className="bg-secondary p-4 rounded">
                   <p className="text-sm text-muted-foreground mb-2">
-                    Your payment is processed securely by Stripe. We never store your card details.
+                    Your payment is processed securely by Stripe. We never store
+                    your card details.
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    For testing, use card number: <span className="font-mono font-bold">4242 4242 4242 4242</span>
+                    For testing, use card number:{" "}
+                    <span className="font-mono font-bold">
+                      4242 4242 4242 4242
+                    </span>
                   </p>
                 </div>
 
-                <Button 
+                <Button
                   onClick={handlePayment}
-                  disabled={createCheckout.isPending || simulatePayment.isPending}
+                  disabled={
+                    createCheckout.isPending || simulatePayment.isPending
+                  }
                   className="w-full bg-primary text-primary-foreground hover:bg-primary/90 text-lg py-6"
                 >
                   {createCheckout.isPending ? (
@@ -205,16 +224,21 @@ export default function Payment() {
 
                 <div className="space-y-4 rounded-lg border border-dashed border-primary/40 p-4">
                   <div>
-                    <h3 className="font-semibold text-primary">Mode demonstration</h3>
+                    <h3 className="font-semibold text-primary">
+                      Mode demonstration
+                    </h3>
                     <p className="text-sm text-muted-foreground">
-                      Utilisez ce bouton si vous voulez tester tout le parcours sans passer par Stripe.
+                      Utilisez ce bouton si vous voulez tester tout le parcours
+                      sans passer par Stripe.
                     </p>
                   </div>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={handleSimulatedPayment}
-                    disabled={createCheckout.isPending || simulatePayment.isPending}
+                    disabled={
+                      createCheckout.isPending || simulatePayment.isPending
+                    }
                     className="w-full text-lg py-6"
                   >
                     {simulatePayment.isPending ? (
@@ -234,7 +258,8 @@ export default function Payment() {
                 <Separator />
 
                 <p className="text-xs text-center text-muted-foreground">
-                  By completing this payment, you agree to our terms and conditions
+                  By completing this payment, you agree to our terms and
+                  conditions
                 </p>
               </div>
             </CardContent>
