@@ -8,6 +8,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { handleStripeWebhook } from "../stripe-webhook";
+import { rateLimit } from "./rateLimit";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -38,6 +39,11 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  // Rate-limit auth endpoints (login, signup) to prevent brute-force attacks
+  const authRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 20, keyPrefix: "auth" });
+  app.use("/api/trpc/auth.login", authRateLimit);
+  app.use("/api/trpc/auth.signup", authRateLimit);
+
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
   // tRPC API

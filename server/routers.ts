@@ -349,21 +349,16 @@ export const appRouter = router({
         return await db.getPaymentByBookingId(input.bookingId);
       }),
 
-    updateStatus: protectedProcedure
+    updateStatus: adminProcedure
       .input(z.object({
         paymentId: z.number(),
         status: z.enum(["pending", "succeeded", "failed", "refunded"]),
         stripePaymentIntentId: z.string().optional(),
       }))
-      .mutation(async ({ ctx, input }) => {
+      .mutation(async ({ input }) => {
         const payment = await db.getPaymentById(input.paymentId);
         if (!payment) {
           throw new TRPCError({ code: 'NOT_FOUND', message: 'Payment not found' });
-        }
-
-        // Verify user owns this payment
-        if (ctx.user.role !== 'admin' && payment.userId !== ctx.user.id) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
         }
 
         const { paymentId, ...updates } = input;

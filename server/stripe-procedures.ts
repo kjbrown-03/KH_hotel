@@ -5,7 +5,17 @@ import { TRPCError } from "@trpc/server";
 import * as db from "./db";
 import * as emailService from "./email-service";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder");
+let _stripe: Stripe | null = null;
+function getStripe(): Stripe {
+  if (!_stripe) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Stripe is not configured" });
+    }
+    _stripe = new Stripe(key);
+  }
+  return _stripe;
+}
 const XAF_EXCHANGE_RATE = 655.957;
 
 export const stripeRouter = router({
@@ -45,7 +55,7 @@ export const stripeRouter = router({
 
       try {
         // Create Stripe checkout session
-        const session = await stripe.checkout.sessions.create({
+        const session = await getStripe().checkout.sessions.create({
           payment_method_types: ['card'],
           line_items: [
             {
